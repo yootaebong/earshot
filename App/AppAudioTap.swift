@@ -180,8 +180,7 @@ final class AppAudioTap {
         var err = AudioHardwareCreateProcessTap(description, &tapID)
         guard err == noErr else { throw RecordingError("탭 생성 실패 \(err)") }
 
-        guard var format: AudioStreamBasicDescription = CoreAudioProperty.read(tapID, kAudioTapPropertyFormat),
-              let audioFormat = AVAudioFormat(streamDescription: &format) else {
+        guard var format: AudioStreamBasicDescription = CoreAudioProperty.read(tapID, kAudioTapPropertyFormat) else {
             throw RecordingError("탭 포맷 읽기 실패")
         }
 
@@ -205,6 +204,19 @@ final class AppAudioTap {
         ]
         err = AudioHardwareCreateAggregateDevice(aggregate as CFDictionary, &aggregateID)
         guard err == noErr else { throw RecordingError("aggregate 장치 생성 실패 \(err)") }
+
+        // IOProc 은 aggregate(= 출력 장치) 샘플레이트로 돈다. 블루투스 이어폰이 통화 모드(24k·16k)면 탭 포맷(48k)과 달라
+        // 탭 포맷대로 적으면 상대 목소리가 2~3배 빠르고 높게 들렸다(12-04). 실제 장치 레이트로 적는다.
+        let tapFormatRate = format.mSampleRate
+        if let deviceRate: Float64 = CoreAudioProperty.read(aggregateID, kAudioDevicePropertyNominalSampleRate), deviceRate > 0 {
+            format.mSampleRate = deviceRate
+        } else {
+            MicMonitor.log("오류 장치 샘플레이트 읽기 실패 — 탭 포맷 레이트로 씀")
+        }
+        MicMonitor.log("탭 포맷 \(Int(tapFormatRate))Hz/\(format.mChannelsPerFrame)ch → 장치 \(Int(format.mSampleRate))Hz")
+        guard let audioFormat = AVAudioFormat(streamDescription: &format) else {
+            throw RecordingError("탭 파일 포맷 만들기 실패")
+        }
 
         let file = try AVAudioFile(forWriting: fileURL, settings: audioFormat.settings, commonFormat: .pcmFormatFloat32, interleaved: audioFormat.isInterleaved)
         let onRestart = self.onRestart
@@ -254,6 +266,11 @@ final class AppAudioTap {
 
         err = AudioDeviceStart(aggregateID, procID)
         guard err == noErr else { throw RecordingError("aggregate 장치 시작 실패 \(err)") }
+        // 레이트를 읽은 뒤 리스너를 붙이기 전에 바뀌었으면(마이크가 열리며 이어폰이 통화 모드로 넘어가는 때) 알림을 놓친다 → 한 번 더 본다.
+        if let rate: Float64 = CoreAudioProperty.read(aggregateID, kAudioDevicePropertyNominalSampleRate), rate > 0, rate != tapRate {
+            MicMonitor.log("탭 샘플레이트 시작 직후 \(Int(tapRate)) → \(Int(rate))")
+            DispatchQueue.main.async { onRestart("포맷 바뀜") }
+        }
     }
 
     /// IOProc 정지·해제 → aggregate 해제 → 탭 해제. 여러 번 불러도 된다.
