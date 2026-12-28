@@ -847,6 +847,54 @@
         }
       }
     },
+    "폴더 열기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Folder"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "폴더 열기"
+          }
+        }
+      }
+    },
+    "폴더를 열 수 없어요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t open the folder"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "폴더를 열 수 없어요"
+          }
+        }
+      }
+    },
+    "폴더가 있는지, 외장·네트워크 디스크라면 연결돼 있는지 확인해 주세요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make sure the folder exists and, if it’s on an external or network disk, that the disk is connected."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "폴더가 있는지, 외장·네트워크 디스크라면 연결돼 있는지 확인해 주세요."
+          }
+        }
+      }
+    },
     "추가": {
       "localizations": {
         "en": {

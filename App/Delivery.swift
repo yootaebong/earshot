@@ -151,8 +151,8 @@ final class Delivery: ObservableObject {
         return path.hasPrefix(home + "/") && !path.hasPrefix(home + "/Library/CloudStorage/")
     }
 
-    /// 보낼 폴더가 있고 쓸 수 있으면 그 URL, 아니면 이유. 로컬 경로는 없으면 만든다.
-    nonisolated private static func destination(_ category: Category) -> Result<URL, DeliveryError> {
+    /// 분류 폴더가 있으면 그 URL, 아니면 이유. 로컬 경로는 없으면 만든다.
+    nonisolated static func folder(_ category: Category) -> Result<URL, DeliveryError> {
         let path = category.path
         var isDirectory: ObjCBool = false
         if !FileManager.default.fileExists(atPath: path), canCreate(path) {
@@ -166,10 +166,17 @@ final class Delivery: ObservableObject {
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue else {
             return .failure(DeliveryError("\(category.name) 폴더 없음 \(path)"))
         }
-        guard FileManager.default.isWritableFile(atPath: path) else {
-            return .failure(DeliveryError("\(category.name) 폴더 쓰기 불가 \(path)"))
-        }
         return .success(URL(filePath: path, directoryHint: .isDirectory))
+    }
+
+    /// 보낼 폴더가 있고 쓸 수 있으면 그 URL, 아니면 이유.
+    nonisolated private static func destination(_ category: Category) -> Result<URL, DeliveryError> {
+        folder(category).flatMap { url in
+            guard FileManager.default.isWritableFile(atPath: category.path) else {
+                return .failure(DeliveryError("\(category.name) 폴더 쓰기 불가 \(category.path)"))
+            }
+            return .success(url)
+        }
     }
 
     nonisolated private static func deliver(_ file: URL, category: Category, fileName: String) {
