@@ -132,6 +132,18 @@ final class StorageSettings: ObservableObject {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         setPath(url.path, for: id)
     }
+
+    /// Finder 로 폴더를 연다. 못 열면 false. 끊긴 네트워크 볼륨은 확인이 오래 걸릴 수 있어 메인 스레드 밖에서 본다.
+    func openFolder(_ category: Category) async -> Bool {
+        switch await Task.detached(operation: { Delivery.folder(category) }).value {
+        case .success(let url):
+            if NSWorkspace.shared.open(url) { return true }
+            MicMonitor.log("폴더 열기 실패 \(category.path)")
+        case .failure(let error):
+            MicMonitor.log("폴더 열기 실패: \(error.localizedDescription)")
+        }
+        return false
+    }
 }
 
 /// 메뉴 "저장 위치…" 창
@@ -156,12 +168,14 @@ struct StorageSettingsView: View {
     }
 }
 
-/// 분류 한 줄: [이름][경로][바꾸기][삭제]
+/// 분류 한 줄: [이름][경로][폴더 열기][바꾸기][삭제]
 private struct CategoryRow: View {
     let category: Category
     @ObservedObject var settings: StorageSettings
 
     @State private var draft: String
+    @State private var opening = false
+    @State private var openFailed = false
     @FocusState private var nameFocused: Bool
 
     init(category: Category, settings: StorageSettings) {
@@ -184,10 +198,23 @@ private struct CategoryRow: View {
                 .truncationMode(.middle)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            Button("폴더 열기") {
+                opening = true
+                Task {
+                    openFailed = !(await settings.openFolder(category))
+                    opening = false
+                }
+            }
+            .disabled(opening)
             Button("바꾸기") { settings.choose(for: category.id) }
             Button("삭제") { settings.remove(category.id) }
                 .disabled(deleteBlockedReason != nil)
                 .help(deleteBlockedReason ?? "")
+        }
+        // NSAlert.runModal 은 떠 있는 동안 메인 액터 작업(자동 녹음 감지)을 막아서 창에 붙는 경고를 쓴다.
+        .alert("폴더를 열 수 없어요", isPresented: $openFailed) {
+        } message: {
+            Text("폴더가 있는지, 외장·네트워크 디스크라면 연결돼 있는지 확인해 주세요.")
         }
     }
 
